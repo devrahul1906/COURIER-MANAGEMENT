@@ -2774,7 +2774,7 @@ td { padding: 10px 15px; font-size: 13px; border-bottom: 1px solid #f1f5f9; vert
         // =====================================================================================
         // ⚠️ CRITICAL: Replace this URL with your latest "New Deployment" Web App URL
         // =====================================================================================
-        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyR0Ir0gB-dlx2s9bNqoLifVpopdmVNdO8IeUHVgzGQCJ0EApuhnVPLIprN33F2--I7/exec"; 
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxgKCzcolkbaTiW9dBdu2yIpNFSUdg62rG9Rl-b-tLEX71RWDgnnJJWJHp5SKtW7sMq/exec"; 
         // =====================================================================================
         
         let loggedInUser = ""; 
@@ -4683,7 +4683,7 @@ function updateLastSyncTime() {
                     // This now only applies to intermediate 'Delivered (Action Pending)'
                     actionLabel = "Initial POD Logged:";
                 } else if (s.includes('disput') || s.includes('resol') || s.includes('short') || s.includes('missing')) {
-                    actionLabel = "Disput / Pending Resolution:";
+                    actionLabel = "Dispute / Pending Resolution:";
                 }
 
                 let actionDisplay = `<div style="line-height:1.35; font-size:10px; color:#475569;"><b style="color:#334155">${actionLabel}</b><br><span style="font-weight: 600; font-size:12px;">${item.actionTime || '-'}</span></div>`;
