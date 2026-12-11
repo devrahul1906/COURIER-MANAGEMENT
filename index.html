@@ -509,6 +509,46 @@ td { padding: 10px 15px; font-size: 13px; border-bottom: 1px solid #f1f5f9; vert
     transform: rotate(90deg);
 }
 
+.sop-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.sop-lang-switch {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+}
+
+.sop-lang-btn {
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    line-height: 1;
+}
+
+.sop-lang-btn.active {
+    background: #ffffff;
+    color: var(--primary);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.sop-lang-btn:hover:not(.active) {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+}
+
 .sop-meta-banner {
     background: linear-gradient(to right, #eff6ff, #f8fafc);
     border: 1px solid #bfdbfe;
@@ -1939,7 +1979,7 @@ td { padding: 10px 15px; font-size: 13px; border-bottom: 1px solid #f1f5f9; vert
         </div>
     </div>
 	
-	<!-- 🚀 User Manual (SOP) Modal (Premium Redesign) -->
+<!-- 🚀 User Manual (SOP) Modal (Premium Redesign + Instant EN/HI Toggle) -->
 <div id="sopModal" class="modal-overlay" style="z-index: 10005; backdrop-filter: blur(4px);">
     <div class="modal-box sop-modal-box" style="max-height: 88vh; display: flex; flex-direction: column;">
         <div class="sop-premium-header">
@@ -1952,7 +1992,13 @@ td { padding: 10px 15px; font-size: 13px; border-bottom: 1px solid #f1f5f9; vert
                     <div class="sop-header-subtitle">Hatvet Pharma Courier Management System • Official Workflow Guide</div>
                 </div>
             </div>
-            <button type="button" class="sop-close-btn" onclick="closeUserManualModal()">&times;</button>
+            <div class="sop-header-right">
+                <div class="sop-lang-switch" role="group" aria-label="SOP Language">
+                    <button type="button" id="sopLangEn" class="sop-lang-btn active" onclick="setSopLanguage('en')">English</button>
+                    <button type="button" id="sopLangHi" class="sop-lang-btn" onclick="setSopLanguage('hi')">हिंदी</button>
+                </div>
+                <button type="button" class="sop-close-btn" onclick="closeUserManualModal()">&times;</button>
+            </div>
         </div>
 
         <div class="modal-body" style="padding: 24px; overflow-y: auto; background: #f8fafc; flex-grow: 1;" id="sopContent">
@@ -1960,7 +2006,7 @@ td { padding: 10px 15px; font-size: 13px; border-bottom: 1px solid #f1f5f9; vert
         </div>
 
         <div class="modal-footer" style="justify-content: space-between; align-items: center; background: #ffffff; padding: 14px 24px; border-top: 1px solid var(--border);">
-            <span style="font-size: 12px; color: var(--text-muted); font-weight: 600;">💡 Tip: Keep your data synced using the profile Refresh option.</span>
+            <span id="sopFooterTip" style="font-size: 12px; color: var(--text-muted); font-weight: 600;">💡 Tip: Keep your data synced using the profile Refresh option.</span>
             <button type="button" class="action-btn btn-primary" onclick="closeUserManualModal()" style="padding: 10px 26px; border-radius: 8px; font-size: 13px; background: var(--primary);">Got It, Close Manual</button>
         </div>
     </div>
@@ -5828,12 +5874,33 @@ async function handleFileUpload(event) {
     reader.readAsArrayBuffer(file);
 }
 
-	function closeUserManualModal() {
-            document.getElementById('sopModal').style.display = 'none';
-        }
+	let currentSopLang = localStorage.getItem("cms_sop_lang") || "en";
 
-	function showUserManual() {
+function closeUserManualModal() {
+    document.getElementById('sopModal').style.display = 'none';
+}
+
+function setSopLanguage(lang) {
+    currentSopLang = (lang === 'hi') ? 'hi' : 'en';
+    try { localStorage.setItem("cms_sop_lang", currentSopLang); } catch (e) {}
+    renderUserManualContent();
+}
+
+function showUserManual() {
     document.getElementById("profileDropdownMenu").classList.remove("show");
+    renderUserManualContent();
+    document.getElementById('sopModal').style.display = 'flex';
+}
+
+function renderUserManualContent() {
+    const isHi = (currentSopLang === 'hi');
+
+    const btnEn = document.getElementById('sopLangEn');
+    const btnHi = document.getElementById('sopLangHi');
+    if (btnEn && btnHi) {
+        btnEn.classList.toggle('active', !isHi);
+        btnHi.classList.toggle('active', isHi);
+    }
 
     const rawRole = (loggedInUserRole || "User").trim();
     const role = rawRole.toLowerCase();
@@ -5850,22 +5917,34 @@ async function handleFileUpload(event) {
 
     const canSee = (tabName) => hasAllPerms || allowedTabs.includes(tabName.toLowerCase());
 
-    // 1. Dynamic Header & Objective (Department / Role ke hisaab se)
+    // 1. Dynamic Header & Objective
     const sopTitleText = `${rawRole.toUpperCase()} WORKFLOW & SOP`;
     let accessLevel = rawRole;
-    let objective = "Follow the assigned operational steps below to manage and track your permitted workflows accurately.";
+    let objective = isHi
+        ? "अपने assigned workflows को सही से manage और track करने के लिए नीचे दिए गए steps को follow करें।"
+        : "Follow the assigned operational steps below to manage and track your permitted workflows accurately.";
 
     if (isAdmin || isMaster) {
         accessLevel = `${rawRole} (Full System Control)`;
-        objective = "Manage global configurations, oversee Dispatch & Return pipelines, maintain ledgers, and resolve escalated disputes.";
+        objective = isHi
+            ? "Global settings manage करें, Dispatch और Return pipelines पर नज़र रखें, ledgers update रखें और pending disputes को resolve करें।"
+            : "Manage global configurations, oversee Dispatch & Return pipelines, maintain ledgers, and resolve escalated disputes.";
     } else if (role.includes("dispatch")) {
-        objective = "Process outbound shipments from Pending queue through physical handover, live transit updates, and final POD archival.";
+        objective = isHi
+            ? "Outbound shipments को Pending queue से लेकर physical handover, live transit updates और final POD archival तक process करें।"
+            : "Process outbound shipments from Pending queue through physical handover, live transit updates, and final POD archival.";
     } else if (role.includes("return")) {
-        objective = "Manage reverse pickups, warehouse receiving, missing-box disputes, and Credit Note (CN) processing.";
+        objective = isHi
+            ? "Reverse pickups, warehouse receiving, missing-box disputes और Credit Note (CN) processing को manage करें।"
+            : "Manage reverse pickups, warehouse receiving, missing-box disputes, and Credit Note (CN) processing.";
     } else if (role.includes("billing")) {
-        objective = "Process Credit Notes (CN) for received returns, maintain ledger accuracy, check transit SLAs, and track shipments.";
+        objective = isHi
+            ? "Received returns के लिए Credit Notes (CN) process करें, ledger accuracy बनाए रखें, transit SLA चेक करें और shipments track करें।"
+            : "Process Credit Notes (CN) for received returns, maintain ledger accuracy, check transit SLAs, and track shipments.";
     } else if (role.includes("bdm")) {
-        objective = "Generate planned return requests, verify unplanned warehouse arrivals, maintain ledgers, and track client shipments.";
+        objective = isHi
+            ? "Planned return requests generate करें, warehouse में आए unplanned parcels को verify करें, ledgers maintain करें और client shipments track करें।"
+            : "Generate planned return requests, verify unplanned warehouse arrivals, maintain ledgers, and track client shipments.";
     }
 
     const steps = [];
@@ -5874,12 +5953,20 @@ async function handleFileUpload(event) {
     if (isAdmin || isMaster) {
         steps.push({
             title: "Global System & Maintenance Control",
-            action: isAdmin
-                ? "Use the <b>Module Switcher</b> in your profile dropdown to toggle views, and enable the <b>Maintenance Mode</b> toggle before pushing system updates."
-                : "Use the <b>Module Switcher</b> in your profile dropdown to switch between All Modules, Dispatch Only, and Return Only views.",
-            outcome: isAdmin
-                ? "Non-admin users are safely logged out during maintenance while Admins retain full bypass access."
-                : "Filters your dashboard cards and live counts instantly for focused monitoring."
+            action: isHi
+                ? (isAdmin
+                    ? "View बदलने के लिए अपने profile dropdown में <b>Module Switcher</b> का इस्तेमाल करें, और system update करने से पहले <b>Maintenance Mode</b> toggle को ON कर दें।"
+                    : "All Modules, Dispatch Only और Return Only के बीच switch करने के लिए अपने profile dropdown में <b>Module Switcher</b> का इस्तेमाल करें।")
+                : (isAdmin
+                    ? "Use the <b>Module Switcher</b> in your profile dropdown to toggle views, and enable the <b>Maintenance Mode</b> toggle before pushing system updates."
+                    : "Use the <b>Module Switcher</b> in your profile dropdown to switch between All Modules, Dispatch Only, and Return Only views."),
+            outcome: isHi
+                ? (isAdmin
+                    ? "Maintenance के दौरान बाकी सभी non-admin users अपने आप safely logout हो जाते हैं, जबकि Admins को पूरा access मिलता रहता है।"
+                    : "आपके dashboard cards और live counts तुरंत filter हो जाते हैं ताकि आप आसानी से monitoring कर सकें।")
+                : (isAdmin
+                    ? "Non-admin users are safely logged out during maintenance while Admins retain full bypass access."
+                    : "Filters your dashboard cards and live counts instantly for focused monitoring.")
         });
     }
 
@@ -5888,43 +5975,67 @@ async function handleFileUpload(event) {
         if (canSee("Today's Pending") || canSee("Total Pending")) {
             steps.push({
                 title: "Pending Invoices & Bulk Courier Assignment",
-                action: "Open <b>Today's Pending</b> or <b>Total Pending</b>. Click <b>Upload Invoices Details</b> to import <i>Format.xlsx</i> (Courier Partner, Docket No, Pin Code, Boxes).",
-                outcome: "Validates pending invoices, auto-calculates SDD & Tentative Delivery Date, and moves assigned bills to <b>Courier Assigned</b>."
+                action: isHi
+                    ? "<b>Today's Pending</b> या <b>Total Pending</b> खोलें। <b>Upload Invoices Details</b> पर क्लिक करके <i>Format.xlsx</i> (Courier Partner, Docket No, Pin Code, Boxes) upload करें।"
+                    : "Open <b>Today's Pending</b> or <b>Total Pending</b>. Click <b>Upload Invoices Details</b> to import <i>Format.xlsx</i> (Courier Partner, Docket No, Pin Code, Boxes).",
+                outcome: isHi
+                    ? "System pending invoices को verify करता है, SDD और Tentative Delivery Date अपने आप calculate करता है, और assigned bills को <b>Courier Assigned</b> में भेज देता है।"
+                    : "Validates pending invoices, auto-calculates SDD & Tentative Delivery Date, and moves assigned bills to <b>Courier Assigned</b>."
             });
         }
         if (canSee("Courier Assigned")) {
             steps.push({
                 title: "Physical Dispatch Handover (Dispatch)",
-                action: "Open <b>Courier Assigned</b> under Dispatch Management, tick the parcels handed over to the courier agent, and click <b>Submit - Physical Dispatch</b>.",
-                outcome: "Records the exact dispatch timestamp and shifts shipments into the live <b>In Transit</b> queue."
+                action: isHi
+                    ? "Dispatch Management के अंदर <b>Courier Assigned</b> खोलें, जो parcels courier agent को handover हो चुके हैं उन्हें tick करें, और <b>Submit - Physical Dispatch</b> पर क्लिक करें।"
+                    : "Open <b>Courier Assigned</b> under Dispatch Management, tick the parcels handed over to the courier agent, and click <b>Submit - Physical Dispatch</b>.",
+                outcome: isHi
+                    ? "सही dispatch time save हो जाता है और सभी selected shipments live <b>In Transit</b> list में चले जाते हैं।"
+                    : "Records the exact dispatch timestamp and shifts shipments into the live <b>In Transit</b> queue."
             });
         }
         if (canSee("In Transit")) {
             steps.push({
                 title: "In Transit Tracking & Delivery Proof",
-                action: "In <b>In Transit</b>, update live statuses (<i>Normal, Delayed, Hold at Nearest Hub, Out for Delivery</i>) or revise Tentative Delivery Dates. Click <b>Update Status</b> to mark Delivered, RTO, or Misplaced with proof.",
-                outcome: "Stamps your User ID & time automatically below each update, and routes Delivered bills to <b>Delivered Bills</b> or exceptions to <b>Disputed</b>."
+                action: isHi
+                    ? "<b>In Transit</b> में live status (<i>Normal, Delayed, Hold at Nearest Hub, Out for Delivery</i>) या Tentative Delivery Date update करें। Proof के साथ Delivered, RTO या Misplaced mark करने के लिए <b>Update Status</b> पर क्लिक करें।"
+                    : "In <b>In Transit</b>, update live statuses (<i>Normal, Delayed, Hold at Nearest Hub, Out for Delivery</i>) or revise Tentative Delivery Dates. Click <b>Update Status</b> to mark Delivered, RTO, or Misplaced with proof.",
+                outcome: isHi
+                    ? "हर update के नीचे आपकी User ID और time अपने आप save हो जाता है। Delivered bills <b>Delivered Bills</b> में और RTO/Misplaced cases <b>Disputed</b> में चले जाते हैं।"
+                    : "Stamps your User ID & time automatically below each update, and routes Delivered bills to <b>Delivered Bills</b> or exceptions to <b>Disputed</b>."
             });
         }
         if (canSee("Delivered Bills")) {
             steps.push({
                 title: "Final POD / Short Delivery / OTP Closure",
-                action: "Open <b>Delivered Bills</b> (select date range if needed) and click <b>Update Action</b> to upload Full Delivery POD, log Short Delivery boxes, or record OTP-based delivery.",
-                outcome: "Archives completed deliveries into <b>Dispatched Bills</b>; short deliveries automatically split missing boxes into <b>Disputed / Exceptions</b>."
+                action: isHi
+                    ? "<b>Delivered Bills</b> खोलें (जरूरत हो तो date range चुनें) और <b>Update Action</b> पर क्लिक करके Full Delivery POD upload करें, Short Delivery के boxes डालें, या OTP-based delivery record करें।"
+                    : "Open <b>Delivered Bills</b> (select date range if needed) and click <b>Update Action</b> to upload Full Delivery POD, log Short Delivery boxes, or record OTP-based delivery.",
+                outcome: isHi
+                    ? "Complete deliveries <b>Dispatched Bills</b> में save हो जाती हैं; अगर Short Delivery है तो missing boxes अपने आप <b>Disputed / Exceptions</b> में अलग से add हो जाते हैं।"
+                    : "Archives completed deliveries into <b>Dispatched Bills</b>; short deliveries automatically split missing boxes into <b>Disputed / Exceptions</b>."
             });
         }
         if (canSee("Disputed / Exceptions")) {
             steps.push({
                 title: "Dispatch Dispute & Exception Resolution",
-                action: "Open <b>Disputed / Exceptions</b>, click <b>Resolve</b> on any RTO, Misplaced, or Short-Delivered entry, select the resolution action, date, approver (if required), and final remarks.",
-                outcome: "Routes delivered cases back to <b>Delivered Bills</b> or permanently closes settled/origin-received cases into <b>Dispatched Bills</b>."
+                action: isHi
+                    ? "<b>Disputed / Exceptions</b> खोलें, किसी भी RTO, Misplaced या Short-Delivered entry पर <b>Resolve</b> क्लिक करें, फिर resolution action, date, approver (अगर जरूरी हो) और final remarks भरें।"
+                    : "Open <b>Disputed / Exceptions</b>, click <b>Resolve</b> on any RTO, Misplaced, or Short-Delivered entry, select the resolution action, date, approver (if required), and final remarks.",
+                outcome: isHi
+                    ? "Delivered cases वापस <b>Delivered Bills</b> में चले जाते हैं, और settled या warehouse में received cases हमेशा के लिए <b>Dispatched Bills</b> में close हो जाते हैं।"
+                    : "Routes delivered cases back to <b>Delivered Bills</b> or permanently closes settled/origin-received cases into <b>Dispatched Bills</b>."
             });
         }
         if (canSee("Dispatched Bills")) {
             steps.push({
                 title: "Completed Dispatch Archive & Audit",
-                action: "Open <b>Dispatched Bills</b> with your desired date range to inspect full journey timestamps (Assign, Dispatch, Delivered, Total Time) and export CSV reports.",
-                outcome: "Provides a complete auditable delivery log and turnaround-time report for closed shipments."
+                action: isHi
+                    ? "अपनी जरूरत के हिसाब से date range चुनकर <b>Dispatched Bills</b> खोलें। यहाँ आप पूरी journey का time (Assign, Dispatch, Delivered, Total Time) देख सकते हैं और CSV report export कर सकते हैं।"
+                    : "Open <b>Dispatched Bills</b> with your desired date range to inspect full journey timestamps (Assign, Dispatch, Delivered, Total Time) and export CSV reports.",
+                outcome: isHi
+                    ? "सभी closed shipments का पूरा delivery record और turnaround-time report एक जगह मिल जाता है।"
+                    : "Provides a complete auditable delivery log and turnaround-time report for closed shipments."
             });
         }
     }
@@ -5934,64 +6045,100 @@ async function handleFileUpload(event) {
         if (canSee("New Request")) {
             steps.push({
                 title: "Generate Planned Return Request",
-                action: "Click <b>New Request</b> under Return Management. Type the Ledger Name to auto-fill City, State, PIN, Ledger Code, Zone, and Status, then enter Doctor Name and full pickup address.",
-                outcome: "Creates a unique <b>RET-ID</b> and places the request in the <b>Pending Return</b> queue for reverse pickup."
+                action: isHi
+                    ? "Return Management के अंदर <b>New Request</b> पर क्लिक करें। Ledger Name टाइप करें जिससे City, State, PIN, Ledger Code, Zone और Status अपने आप भर जाएंगे, फिर Doctor Name और पूरा pickup address डालकर submit करें।"
+                    : "Click <b>New Request</b> under Return Management. Type the Ledger Name to auto-fill City, State, PIN, Ledger Code, Zone, and Status, then enter Doctor Name and full pickup address.",
+                outcome: isHi
+                    ? "एक unique <b>RET-ID</b> बन जाती है और request reverse pickup के लिए <b>Pending Return</b> में आ जाती है।"
+                    : "Creates a unique <b>RET-ID</b> and places the request in the <b>Pending Return</b> queue for reverse pickup."
             });
         }
         if (canSee("Surprise Entry")) {
             steps.push({
                 title: "Log Unplanned Return (Surprise Entry)",
-                action: "Click <b>Surprise Entry</b> when an unannounced parcel arrives at the warehouse. Enter Dr. Name, Ledger Name, City, Boxes, and upload the mandatory parcel photo.",
-                outcome: "Logs a <b>UNP-ID</b> into <b>Unplanned Received</b> with status <i>Confirmation Pending</i> for verification."
+                action: isHi
+                    ? "जब बिना पहले से बताए कोई parcel warehouse में आ जाए, तो <b>Surprise Entry</b> पर क्लिक करें। Dr. Name, Ledger Name, City, Boxes भरें और parcel की photo upload करें (अनिवार्य है)।"
+                    : "Click <b>Surprise Entry</b> when an unannounced parcel arrives at the warehouse. Enter Dr. Name, Ledger Name, City, Boxes, and upload the mandatory parcel photo.",
+                outcome: isHi
+                    ? "एक <b>UNP-ID</b> बनती है और entry verification के लिए <b>Unplanned Received</b> में <i>Confirmation Pending</i> status के साथ save हो जाती है।"
+                    : "Logs a <b>UNP-ID</b> into <b>Unplanned Received</b> with status <i>Confirmation Pending</i> for verification."
             });
         }
         if (canSee("Unplanned Received")) {
             steps.push({
                 title: "Confirm Unplanned Received Parcels",
-                action: "Open <b>Unplanned Received</b>, click <b>Confirm</b>, verify Ledger details, enter Total Boxes claimed by the party, and select who confirmed the count.",
-                outcome: "Moves verified parcels to <b>Return Received</b> and automatically flags a <b>-SHORT / -EXCESS</b> dispute if counts mismatch."
+                action: isHi
+                    ? "<b>Unplanned Received</b> खोलें, <b>Confirm</b> पर क्लिक करें, Ledger details चेक करें, party द्वारा भेजे गए Total Boxes डालें और चुनें कि box count किसने confirm किया।"
+                    : "Open <b>Unplanned Received</b>, click <b>Confirm</b>, verify Ledger details, enter Total Boxes claimed by the party, and select who confirmed the count.",
+                outcome: isHi
+                    ? "Verify हुए parcels <b>Return Received</b> में चले जाते हैं, और अगर box count में अंतर है तो अपने आप <b>-SHORT / -EXCESS</b> dispute बन जाता है।"
+                    : "Moves verified parcels to <b>Return Received</b> and automatically flags a <b>-SHORT / -EXCESS</b> dispute if counts mismatch."
             });
         }
         if (canSee("Pending Return")) {
             steps.push({
                 title: "Assign Reverse Pickup Courier",
-                action: "Open <b>Pending Return</b>, click <b>Assign Courier</b>, enter Box count, Courier Partner, Docket No, and tick the mandatory box-photograph confirmation checkbox.",
-                outcome: "Updates return status to <b>Courier Assigned (Return)</b> and queues it for pickup confirmation."
+                action: isHi
+                    ? "<b>Pending Return</b> खोलें, <b>Assign Courier</b> पर क्लिक करें, Box count, Courier Partner, Docket No भरें और box की photo मिलने वाला confirmation checkbox tick करें।"
+                    : "Open <b>Pending Return</b>, click <b>Assign Courier</b>, enter Box count, Courier Partner, Docket No, and tick the mandatory box-photograph confirmation checkbox.",
+                outcome: isHi
+                    ? "Return का status <b>Courier Assigned (Return)</b> हो जाता है और entry pickup confirmation के लिए तैयार हो जाती है।"
+                    : "Updates return status to <b>Courier Assigned (Return)</b> and queues it for pickup confirmation."
             });
         }
         if (canSee("Courier Assigned")) {
             steps.push({
                 title: "Confirm Return Pickup from Party",
-                action: "Open <b>Courier Assigned</b> under Return Management, tick the parcels picked up by the courier, and click <b>Confirm Pickup</b>.",
-                outcome: "Logs the pickup timestamp and transitions the return shipment into <b>In Transit (Return)</b>."
+                action: isHi
+                    ? "Return Management के अंदर <b>Courier Assigned</b> खोलें, जो parcels party से courier ने pickup कर लिए हैं उन्हें tick करें और <b>Confirm Pickup</b> पर क्लिक करें।"
+                    : "Open <b>Courier Assigned</b> under Return Management, tick the parcels picked up by the courier, and click <b>Confirm Pickup</b>.",
+                outcome: isHi
+                    ? "Pickup का time save हो जाता है और return shipment <b>In Transit (Return)</b> में चला जाता है।"
+                    : "Logs the pickup timestamp and transitions the return shipment into <b>In Transit (Return)</b>."
             });
         }
         if (canSee("In Transit (Return)")) {
             steps.push({
                 title: "Warehouse Receiving & Shortage Split",
-                action: "Open <b>In Transit (Return)</b>, click <b>Received</b>, enter Actual Received Boxes against Expected Boxes, and upload the receiving parcel image.",
-                outcome: "Moves received boxes to <b>Return Received</b>; if actual boxes are fewer than expected, auto-generates a <b>-SHORT</b> case in <b>Dispute (Return)</b>."
+                action: isHi
+                    ? "<b>In Transit (Return)</b> खोलें, <b>Received</b> पर क्लिक करें, Expected Boxes के मुकाबले Actual Received Boxes डालें और parcel की photo upload करें।"
+                    : "Open <b>In Transit (Return)</b>, click <b>Received</b>, enter Actual Received Boxes against Expected Boxes, and upload the receiving parcel image.",
+                outcome: isHi
+                    ? "Received boxes <b>Return Received</b> में चले जाते हैं; अगर कम boxes मिले हैं तो missing boxes का <b>-SHORT</b> case अपने आप <b>Dispute (Return)</b> में बन जाता है।"
+                    : "Moves received boxes to <b>Return Received</b>; if actual boxes are fewer than expected, auto-generates a <b>-SHORT</b> case in <b>Dispute (Return)</b>."
             });
         }
         if (canSee("Return Received")) {
             steps.push({
                 title: "Credit Note (CN) Entry & Processing",
-                action: "Open <b>Return Received</b>, tick the verified returns, and click <b>Fill CN Details</b> to submit CN No., CN Creation Date, CN Created By, and Delay Reason (if applicable).",
-                outcome: "Prevents duplicate CN entries and moves settled returns into <b>Return Processed</b>."
+                action: isHi
+                    ? "<b>Return Received</b> खोलें, verified returns को tick करें और <b>Fill CN Details</b> पर क्लिक करके CN No., CN Creation Date, CN Created By और Delay Reason (अगर लागू हो) submit करें।"
+                    : "Open <b>Return Received</b>, tick the verified returns, and click <b>Fill CN Details</b> to submit CN No., CN Creation Date, CN Created By, and Delay Reason (if applicable).",
+                outcome: isHi
+                    ? "System duplicate CN entry को रोकता है और settle हो चुके returns को <b>Return Processed</b> में भेज देता है।"
+                    : "Prevents duplicate CN entries and moves settled returns into <b>Return Processed</b>."
             });
         }
         if (canSee("Return Processed")) {
             steps.push({
                 title: "Processed Returns & CN History",
-                action: "Open <b>Return Processed</b> (optionally filter by date range) to review CN numbers, dates, full return turnaround times, and export CSV reports.",
-                outcome: "Maintains a complete historical register of all CN-settled returns."
+                action: isHi
+                    ? "<b>Return Processed</b> खोलें (जरूरत हो तो date range चुनें) ताकि आप CN numbers, dates, पूरा return turnaround time देख सकें और CSV report export कर सकें।"
+                    : "Open <b>Return Processed</b> (optionally filter by date range) to review CN numbers, dates, full return turnaround times, and export CSV reports.",
+                outcome: isHi
+                    ? "सभी CN-settled returns का पूरा historical record सुरक्षित रहता है।"
+                    : "Maintains a complete historical register of all CN-settled returns."
             });
         }
         if (canSee("Dispute (Return)")) {
             steps.push({
                 title: "Resolve Return Missing-Box Disputes",
-                action: "Open <b>Dispute (Return)</b>, click <b>Resolve</b>, choose <i>Received at Warehouse</i> or <i>Claim Settled / Closed</i> (with MD Sir approval), enter remarks, and upload evidence photo.",
-                outcome: "Updates the dispute to <b>Return Received (SHORT)</b> or <b>Closed (Claim Settled)</b> with image proof saved."
+                action: isHi
+                    ? "<b>Dispute (Return)</b> खोलें, <b>Resolve</b> पर क्लिक करें, <i>Received at Warehouse</i> या <i>Claim Settled / Closed</i> (MD Sir approval के साथ) चुनें, remarks लिखें और proof photo upload करें।"
+                    : "Open <b>Dispute (Return)</b>, click <b>Resolve</b>, choose <i>Received at Warehouse</i> or <i>Claim Settled / Closed</i> (with MD Sir approval), enter remarks, and upload evidence photo.",
+                outcome: isHi
+                    ? "Dispute का status <b>Return Received (SHORT)</b> या <b>Closed (Claim Settled)</b> में update हो जाता है और proof photo save हो जाती है।"
+                    : "Updates the dispute to <b>Return Received (SHORT)</b> or <b>Closed (Claim Settled)</b> with image proof saved."
             });
         }
     }
@@ -6004,26 +6151,40 @@ async function handleFileUpload(event) {
 
         steps.push({
             title: `${trackScope} Live Shipment Tracking`,
-            action: `Open <b>Track Status (Search Entry)</b> under ${trackScope} Management and search by Invoice No, Docket No, Return ID, Doctor Name, or Ledger Name.`,
-            outcome: "Displays real-time shipment stage, latest action timestamps, user update stamps, and automatically checks completed archives when searching."
+            action: isHi
+                ? `${trackScope} Management के अंदर <b>Track Status (Search Entry)</b> खोलें और Invoice No, Docket No, Return ID, Doctor Name या Ledger Name से search करें।`
+                : `Open <b>Track Status (Search Entry)</b> under ${trackScope} Management and search by Invoice No, Docket No, Return ID, Doctor Name, or Ledger Name.`,
+            outcome: isHi
+                ? "Shipment का current stage, latest action time और user update stamps दिखाता है, और search करने पर completed archive को भी अपने आप चेक करता है।"
+                : "Displays real-time shipment stage, latest action timestamps, user update stamps, and automatically checks completed archives when searching."
         });
     }
 
     if (hasReturn && canSee("Ledger Master")) {
         steps.push({
             title: "Ledger Master Maintenance",
-            action: "Open <b>Ledger Master</b> to search client accounts, monitor live status counts, and update ledger status (<i>Current, Old, In Active, or Closed</i> with Approver confirmation).",
-            outcome: (isAdmin || isMaster)
-                ? "Synchronizes updated ledger statuses across all forms; Admin/Master roles can also modify or reopen previously Closed ledgers."
-                : "Synchronizes ledger statuses across all forms instantly (note: once marked <b>Closed</b>, only an Admin/Master can reopen it)."
+            action: isHi
+                ? "<b>Ledger Master</b> खोलें, client accounts search करें, live status counts देखें और ledger status (<i>Current, Old, In Active, या Closed</i> - Approver confirmation के साथ) update करें।"
+                : "Open <b>Ledger Master</b> to search client accounts, monitor live status counts, and update ledger status (<i>Current, Old, In Active, or Closed</i> with Approver confirmation).",
+            outcome: isHi
+                ? ((isAdmin || isMaster)
+                    ? "Updated ledger status सभी forms में तुरंत sync हो जाता है; Admin/Master roles पहले से Closed ledgers को भी बदल या reopen कर सकते हैं।"
+                    : "Updated ledger status सभी forms में तुरंत sync हो जाता है (ध्यान दें: एक बार <b>Closed</b> होने के बाद सिर्फ Admin/Master ही इसे reopen कर सकते हैं)।")
+                : ((isAdmin || isMaster)
+                    ? "Synchronizes updated ledger statuses across all forms; Admin/Master roles can also modify or reopen previously Closed ledgers."
+                    : "Synchronizes ledger statuses across all forms instantly (note: once marked <b>Closed</b>, only an Admin/Master can reopen it).")
         });
     }
 
     if (hasReturn && canSee("Transit Calculator")) {
         steps.push({
             title: "Transit Time & Delivery SLA Calculator",
-            action: "Open <b>Transit Calculator</b> to check PIN-to-PIN distance and estimated delivery days using Single Calculation or Bulk Upload (<i>.xlsx</i>).",
-            outcome: "Generates estimated transit days (90% Accuracy Mode) for accurate delivery planning and client communication."
+            action: isHi
+                ? "<b>Transit Calculator</b> खोलें और Single Calculation या Bulk Upload (<i>.xlsx</i>) का इस्तेमाल करके PIN-to-PIN distance और अनुमानित delivery days चेक करें।"
+                : "Open <b>Transit Calculator</b> to check PIN-to-PIN distance and estimated delivery days using Single Calculation or Bulk Upload (<i>.xlsx</i>).",
+            outcome: isHi
+                ? "सही delivery planning और client को जानकारी देने के लिए estimated transit days (90% Accuracy Mode) निकाल कर देता है।"
+                : "Generates estimated transit days (90% Accuracy Mode) for accurate delivery planning and client communication."
         });
     }
 
@@ -6031,9 +6192,20 @@ async function handleFileUpload(event) {
     if (steps.length === 0) {
         steps.push({
             title: "No Active Modules Assigned",
-            action: "No operational tabs are currently enabled for your account.",
-            outcome: "Please contact your Administrator to configure your module and tab permissions."
+            action: isHi
+                ? "अभी आपके account के लिए कोई भी operational tab enabled नहीं है।"
+                : "No operational tabs are currently enabled for your account.",
+            outcome: isHi
+                ? "अपने module और tab permissions set करवाने के लिए कृपया अपने Administrator से संपर्क करें।"
+                : "Please contact your Administrator to configure your module and tab permissions."
         });
+    }
+
+    const footerTipEl = document.getElementById('sopFooterTip');
+    if (footerTipEl) {
+        footerTipEl.innerText = isHi
+            ? "💡 Tip: अपना data updated रखने के लिए profile menu के Refresh option का इस्तेमाल करें।"
+            : "💡 Tip: Keep your data synced using the profile Refresh option.";
     }
 
     // Auto-numbering: Step 01, Step 02, Step 03...
@@ -6076,7 +6248,6 @@ async function handleFileUpload(event) {
             ${cardsHtml}
         </div>
     `;
-    document.getElementById('sopModal').style.display = 'flex';
 }
 
     </script>
